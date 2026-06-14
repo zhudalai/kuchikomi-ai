@@ -1,0 +1,76 @@
+# ============================================
+# mov 口コミ分析 AI — Docker Compose
+# ============================================
+# 開発環境用のサービス定義
+# 起動: docker compose up -d
+# 停止: docker compose down
+
+version: "3.9"
+
+services:
+  # ---------- PostgreSQL + pgvector ----------
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: mov-kuchikomi-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: kuchikomi
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------- Langfuse (Observability) ----------
+  langfuse:
+    image: langfuse/langfuse:latest
+    container_name: mov-kuchikomi-langfuse
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/langfuse
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-default-secret}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-default-public}
+      LANGFUSE_HOST: http://localhost:3001
+      LANGFUSE_PORT: 3000
+      NEXTAUTH_SECRET: nextauth-secret-change-me
+      NEXTAUTH_URL: http://localhost:3001
+      SALT: salt-change-me
+    ports:
+      - "3001:3000"
+
+  # ---------- アプリケーション ----------
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mov-kuchikomi-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      langfuse:
+        condition: service_started
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/kuchikomi
+      LANGFUSE_BASE_URL: http://langfuse:3000
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./src:/app/src
+      - ./prompts:/app/prompts
+
+volumes:
+  pgdata:
+    driver: local

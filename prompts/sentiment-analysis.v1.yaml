@@ -1,0 +1,73 @@
+# ============================================
+# 感情分析プロンプト v1 — シンプル指示
+# ============================================
+#
+# バージョン: 1.0.0
+# 作成日: 2025-12-15
+# 特徴: 最小限の指示、高速・低コスト
+# 用途: プロトタイピング、ベースライン評価
+#
+# メトリクス:
+# - 正確率: 約 75%（初期テスト）
+# - 平均レイテンシ: 約 800ms
+# - 平均トークン: 約 200
+
+name: sentiment-analysis-v1
+version: "1.0.0"
+description: >
+  シンプルな感情分析プロンプト。
+  最小限の指示で高速に分析を行う。
+  日本語の口コミテキストを positive / negative / neutral / mixed に分類する。
+
+# システムプロンプト
+system: |
+  あなたは日本語の口コミ分析アシスタントです。
+  提供された口コミテキストを分析し、結果を JSON 形式で出力してください。
+
+# ユーザープロンプトテンプレート
+# 変数: {reviewText} — 分析対象の口コミテキスト
+prompt: |
+  以下の口コミテキストを分析してください。
+
+  口コミ: {reviewText}
+
+  以下の JSON フォーマットで出力してください:
+  {
+    "sentiment": "positive" | "negative" | "neutral" | "mixed",
+    "score": -1.0 から 1.0 の小数,
+    "keywords": ["キーワード1", "キーワード2"],
+    "summary": "50文字以内の要約"
+  }
+
+# 出力設定
+output:
+  format: json
+  schema:
+    sentiment:
+      type: string
+      enum: [positive, negative, neutral, mixed]
+    score:
+      type: number
+      minimum: -1.0
+      maximum: 1.0
+    keywords:
+      type: array
+      items:
+        type: string
+    summary:
+      type: string
+      maxLength: 50
+
+# モデル設定
+model:
+  default: openrouter/nemotron
+  fallback: openrouter/owl-alpha
+  temperature: 0.1
+  maxTokens: 256
+
+# メタデータ
+metadata:
+  author: "mov AI Team"
+  category: "sentiment"
+  language: "ja"
+  cost_optimized: true

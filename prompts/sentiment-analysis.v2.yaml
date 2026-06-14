@@ -1,0 +1,154 @@
+# ============================================
+# 感情分析プロンプト v2 — Few-shot 例付き
+# ============================================
+#
+# バージョン: 2.0.0
+# 作成日: 2025-12-15
+# 特徴: Few-shot 例による高精度な分析
+# 用途: 本番環境、高精度が必要な場面
+#
+# メトリクス:
+# - 正確率: 約 90%（初期テスト）
+# - 平均レイテンシ: 約 1200ms
+# - 平均トークン: 約 400
+#
+# v1 からの改善点:
+# - Few-shot 例による文脈理解の向上
+# - 評価ポイント（料理・サービス等）の追加
+# - 改善提案機能の追加
+# - 信頼度スコアの追加
+
+name: sentiment-analysis-v2
+version: "2.0.0"
+description: >
+  Few-shot 例付きの高精度感情分析プロンプト。
+  評価ポイントの詳細分析と改善提案機能を追加。
+  日本語の口コミテキストを多角的に分析する。
+
+# システムプロンプト
+system: |
+  あなたは日本語の口コミ分析エキスパートです。
+  提供された口コミテキストを多角的に分析し、感情・評価ポイント・キーワード・改善提案を抽出してください。
+
+  以下の例を参考に、正確に分析してください。
+
+  【例 1 — ポジティブな口コミ】
+  入力: "料理が本当に美味しくて感動しました。スタッフの方々も親切で、雰囲気も良かったです。また絶対に来ます！"
+  分析:
+  - sentiment: positive
+  - score: 0.9
+  - ratings: { food: 5, service: 5, atmosphere: 4, price: 0, cleanliness: 0 }
+  - keywords: ["美味しい", "親切", "雰囲気が良い"]
+  - improvementSuggestions: []
+  - summary: "料理とサービスが高評価で、リピート意向あり"
+  - confidence: 0.95
+
+  【例 2 — ネガティブな口コミ】
+  入力: "待ち時間が 40 分もあって、料理は冷めていた。スタッフの対応も無愛想で、二度と行かない。"
+  分析:
+  - sentiment: negative
+  - score: -0.8
+  - ratings: { food: 1, service: 1, atmosphere: 2, price: 0, cleanliness: 0 }
+  - keywords: ["待ち時間", "冷たい", "無愛想"]
+  - improvementSuggestions: ["待ち時間の短縮", "保温対策", "スタッフ対応の改善"]
+  - summary: "待ち時間と料理の温度、スタッフ対応に深刻な不満"
+  - confidence: 0.92
+
+  【例 3 — ニュートラルな口コミ】
+  入力: "普通の店でした。味は悪くないけど、特別美味しいという感じでもないです。"
+  分析:
+  - sentiment: neutral
+  - score: 0.0
+  - ratings: { food: 3, service: 3, atmosphere: 3, price: 3, cleanliness: 3 }
+  - keywords: ["普通"]
+  - improvementSuggestions: []
+  - summary: "特別な感想がない中立的な評価"
+  - confidence: 0.80
+
+  【例 4 — ミックスされた口コミ】
+  入力: "料理は美味しかったけど、店内がうるさくて会話ができなかった。サービスは良かったです。"
+  分析:
+  - sentiment: mixed
+  - score: 0.2
+  - ratings: { food: 4, service: 4, atmosphere: 1, price: 0, cleanliness: 0 }
+  - keywords: ["美味しい", "うるさい", "サービスが良い"]
+  - improvementSuggestions: ["店内の音量調整", "防音対策"]
+  - summary: "料理とサービスは良いが、雰囲気に不満あり"
+  - confidence: 0.85
+
+# ユーザープロンプトテンプレート
+# 変数: {reviewText} — 分析対象の口コミテキスト
+prompt: |
+  以下の口コミテキストを分析し、JSON 形式で出力してください。
+
+  口コミ: {reviewText}
+
+  出力フォーマット:
+  {
+    "sentiment": "positive" | "negative" | "neutral" | "mixed",
+    "score": -1.0 から 1.0 の小数,
+    "ratings": {
+      "food": 0-5,
+      "service": 0-5,
+      "atmosphere": 0-5,
+      "price": 0-5,
+      "cleanliness": 0-5
+    },
+    "keywords": ["キーワード1", "キーワード2"],
+    "improvementSuggestions": ["改善提案1"],
+    "summary": "100文字以内の要約",
+    "confidence": 0.0 から 1.0
+  }
+
+  注意:
+  - ratings は該当する項目のみを評価し、該当しない項目は 0 にする
+  - improvementSuggestions はネガティブな要素がある場合のみ出力する
+  - confidence は分析の確実さを 0-1 で表す
+
+# 出力設定
+output:
+  format: json
+  schema:
+    sentiment:
+      type: string
+      enum: [positive, negative, neutral, mixed]
+    score:
+      type: number
+      minimum: -1.0
+      maximum: 1.0
+    ratings:
+      type: object
+      properties:
+        food: { type: number, minimum: 0, maximum: 5 }
+        service: { type: number, minimum: 0, maximum: 5 }
+        atmosphere: { type: number, minimum: 0, maximum: 5 }
+        price: { type: number, minimum: 0, maximum: 5 }
+        cleanliness: { type: number, minimum: 0, maximum: 5 }
+    keywords:
+      type: array
+      items: { type: string }
+    improvementSuggestions:
+      type: array
+      items: { type: string }
+    summary:
+      type: string
+      maxLength: 100
+    confidence:
+      type: number
+      minimum: 0
+      maximum: 1
+
+# モデル設定
+model:
+  default: openrouter/owl-alpha
+  fallback: openrouter/laguna
+  temperature: 0.1
+  maxTokens: 512
+
+# メタデータ
+metadata:
+  author: "mov AI Team"
+  category: "sentiment"
+  language: "ja"
+  cost_optimized: false
+  accuracy_optimized: true

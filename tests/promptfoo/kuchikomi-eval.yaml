@@ -1,0 +1,124 @@
+# ============================================
+# Promptfoo 評価設定 — 口コミ分析
+# ============================================
+#
+# 概要:
+#   Promptfoo を使用して口コミ分析プロンプトの品質を評価する。
+#   複数のプロンプトバージョンを自動比較し、
+#   最適なプロンプトを特定する。
+#
+# 実行方法:
+#   promptfoo eval --config tests/promptfoo/kuchikomi-eval.yaml
+#   pnpm run eval
+#
+# 出力:
+#   promptfoo view で結果を確認可能
+
+# プロンプト定義
+prompts:
+  # v1: シンプルな指示
+  - id: sentiment-v1
+    label: "v1-シンプル"
+    raw: |
+      あなたは日本語の口コミ分析アシスタントです。
+      以下の口コミテキストを分析し、JSON で出力してください。
+
+      口コミ: {{reviewText}}
+
+      出力: {"sentiment": "positive" | "negative" | "neutral" | "mixed", "score": 数値, "keywords": [...], "summary": "要約"}
+
+  # v2: Few-shot 例付き
+  - id: sentiment-v2
+    label: "v2-Few-shot"
+    raw: |
+      あなたは日本語の口コミ分析エキスパートです。
+
+      例:
+      入力: "料理が美味しくて、スタッフの対応も良かった。また来たい。"
+      出力: {"sentiment": "positive", "score": 0.8, "keywords": ["美味しい", "対応が良い"], "summary": "料理とサービスが評価された口コミ"}
+
+      入力: "待ち時間が長くて、料理も冷めていた。二度と行かない。"
+      出力: {"sentiment": "negative", "score": -0.7, "keywords": ["待ち時間", "冷たい"], "summary": "待ち時間と料理の温度に不満のある口コミ"}
+
+      以下の口コミを分析してください:
+      口コミ: {{reviewText}}
+
+      出力: {"sentiment": "positive" | "negative" | "neutral" | "mixed", "score": 数値, "keywords": [...], "summary": "要約"}
+
+# プロバイダー設定
+providers:
+  openrouter-owl:
+    id: openai:openrouter/owl-alpha
+    config:
+      api_key: ${OPENROUTER_API_KEY}
+      base_url: https://openrouter.ai/api/v1
+
+  openrouter-nemotron:
+    id: openai:openrouter/nemotron
+    config:
+      api_key: ${OPENROUTER_API_KEY}
+      base_url: https://openrouter.ai/api/v1
+
+# テストケース
+tests:
+  - vars:
+      reviewText: "ネタが新鮮で、シャリの温度もちょうど良かったです。また来たいです！"
+    assert:
+      - type: llm-rubric
+        value: "sentiment が positive であること"
+        provider: openrouter-owl
+      - type: llm-rubric
+        value: "score が 0.5 以上であること"
+        provider: openrouter-owl
+
+  - vars:
+      reviewText: "スープが冷たかったのが残念。麺も伸びていて、リピートはないかも。"
+    assert:
+      - type: llm-rubric
+        value: "sentiment が negative であること"
+        provider: openrouter-owl
+      - type: llm-rubric
+        value: "score が -0.3 以下であること"
+        provider: openrouter-owl
+
+  - vars:
+      reviewText: "普通のカレー屋さん。味は悪くないけど、特別美味しいという感じでもない。"
+    assert:
+      - type: llm-rubric
+        value: "sentiment が neutral であること"
+        provider: openrouter-owl
+      - type: llm-rubric
+        value: "score が -0.3 から 0.3 の間であること"
+        provider: openrouter-owl
+
+  - vars:
+      reviewText: "寿司は美味しかったけど、店内がうるさすぎて会話ができなかった。料理は星 5 だけど、雰囲気は星 2 です。"
+    assert:
+      - type: llm-rubric
+        value: "sentiment が mixed であること"
+        provider: openrouter-owl
+      - type: llm-rubric
+        value: "keywords に「うるさい」または「雰囲気」が含まれること"
+        provider: openrouter-owl
+
+# 評価メトリクス
+metrics:
+  - name: sentiment-accuracy
+    type: llm-rubric
+    provider: openrouter-owl
+    value: "感情ラベルが正しく判定されているか"
+
+  - name: keyword-relevance
+    type: llm-rubric
+    provider: openrouter-owl
+    value: "抽出されたキーワードが口コミ内容と関連しているか"
+
+  - name: summary-quality
+    type: llm-rubric
+    provider: openrouter-owl
+    value: "要約が口コミの内容を正確に反映しているか"
+
+# 出力設定
+output:
+  path: ./tests/promptfoo/results
+  format: json

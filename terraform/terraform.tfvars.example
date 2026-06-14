@@ -1,0 +1,10 @@
+# ============================================
+# 部署变量 — 复制为 terraform.tfvars 并填写真实值
+# ============================================
+
+aws_region     = "ap-northeast-1"
+app_name       = "mov-kuchikomi-ai"
+app_port       = 3000
+db_password    = "YourSecurePassword123!"     # 修改!
+openrouter_api_key = "sk-or-v1-..."            # 你的 OpenRouter Key
+container_image    = "123456789.dkr.ecr.ap-northeast-1.amazonaws.com/mov-kuchikomi-ai:latest"
